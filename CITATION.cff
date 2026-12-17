@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the software and record the commit you used."
+title: "Kerr Wind Polarization"
+type: software
+authors:
+  - family-names: Zhang
+    given-names: Zhenyu
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/zhenyuzhang98/kerr-wind-polarization"
