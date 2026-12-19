@@ -36,6 +36,16 @@ The response has axes (view, driver, energy, frequency). Driver 0 changes the lo
 - The tabulated source covers $0.001\le z\le42$ and interpolation requires interior points. The thermal opacity table covers 0–128 keV. Inverse histories with a nonphysical energy or intermediate energy at least 127 keV are discarded, as are evaluations outside the source interpolation grid. Inspect any warnings and verify that truncation is negligible for your setup. The thermal solver rejects temperatures outside its opacity quadrature support.
 - Diagnostics per batch list total collisions, peak order, inverse-energy rejections, source-grid misses and histories hitting the order cap. The high-level solver raises an error if a path reaches the 120-collision limit and still needs another scattering.
 - Check grid dependence separately from Monte Carlo uncertainty. Refine the image pixels, spectral grids, angular samples and disk-return quadrature before interpreting small differences. The quick return grid is intended for demonstration.
+- The keyword `depth_order` in `simulate` controls the Gauss–Legendre quadrature on each ray segment, for both intercollision and escape depths. Its default is unchanged. Keep the source, sampling and random seeds fixed when comparing quadrature orders.
+
+## Combining Stokes fluxes
+
+Each launch bin includes its angular weight. `WindResult.launch_stokes` averages
+the independent batches and optionally adds neighboring bins. Changing the
+grouping preserves the total scattered Stokes vector, but can change the amount
+of cancellation resolved between groups. Check this dependence before using
+the individual terms in a polarization budget. The [analysis guide](docs/analysis.md)
+gives the detector weighting and sign conventions.
 
 ## Physical references
 

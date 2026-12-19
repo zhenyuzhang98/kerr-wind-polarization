@@ -23,6 +23,7 @@ Numba compiles numerical functions on their first call. The example prints the e
 | `python examples/two_views.py --returning` | Add one disk return with local multiple scattering |
 | `python examples/two_views.py --elastic` | Use elastic Thomson scattering in the wind |
 | `python examples/two_views.py --returning --full` | Use finer image and reflection grids and more photon histories |
+| `python examples/band_polarization.py` | Fold synthetic Stokes spectra through a mock detector response |
 
 The small grids make the example convenient for a first run. For scientific work, check convergence in angular, spectral and image resolution and in the number of histories.
 
@@ -60,6 +61,38 @@ print(result.endpoint_errors())        # paired errors on changes across the ene
 - The Stokes spectra are photon number per unit energy in a common arbitrary normalization. Positive Q lies along the projected disk axis. The angle in radians is `0.5 * numpy.arctan2(U, Q)` modulo π whenever the linear polarization is nonzero.
 - `batches` retains launch-direction information. Its axes are batch, view, launch bin, Stokes component and energy. Use the same batches to compare energies or sight lines.
 - `response` and `band_response(weights)` describe the response to small changes in the logarithm of disk normalization or temperature. The [example](examples/two_views.py) uses simple channel sums. For detector predictions, supply weights that include integration widths, transmission and the instrument response.
+
+### Spectral and polarization analysis
+
+The following example continues from `result` above. It keeps the launch bins
+separate and checks the change in polarization
+between the first and last energies.
+
+```python
+import numpy as np
+from kerrwind import critical_inclinations, polarization_components
+
+launch = result.launch_stokes()
+parts = polarization_components(result.direct[0], launch[0])
+change = parts.budget(soft=0, hard=len(result.energies) - 1)
+np.testing.assert_allclose(change.total, change.delta_polarization, atol=1e-12)
+print(parts.launch_loss, parts.beam_loss)
+
+roots = critical_inclinations(
+    result.inclinations, result.direct[:, 0], result.scattered[:, 0]
+)
+print("Equal-hardness inclinations (degrees)", roots)
+```
+
+Pass `groups=n` to `launch_stokes` to combine adjacent bins into `n` equal groups.
+The number of groups must divide the native bin count. For crossing estimates,
+sample a dense sequence of inclinations and check convergence around each root.
+Two sight lines only give a rough bracket, and some grids have no crossing.
+
+Use `fold_bands` for detector channels. It accepts a response matrix, a photon
+spectrum, modulation factors, counts and channel masks supplied by the caller.
+See the [analysis guide](docs/analysis.md) and the
+[synthetic example](examples/band_polarization.py) for input conventions.
 
 ## Model and numerical checks
 

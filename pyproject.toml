@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kerr-wind-polarization"
-version = "0.1.0"
+version = "0.2.0"
 description = "Polarized Kerr disk spectra and Monte Carlo scattering in disk winds"
 readme = "README.md"
 requires-python = ">=3.10"

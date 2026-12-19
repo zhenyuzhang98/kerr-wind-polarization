@@ -192,10 +192,33 @@ class WindResult:
     response: np.ndarray
     diagnostics: np.ndarray
 
+    def launch_stokes(self, groups=None):
+        """Return scattered fluxes by launch direction, shaped (view, group, IQU, energy).
+
+        Average over batches and optionally combine adjacent equal-width bins in
+        the launch cosine. The requested number of groups must divide the native
+        bin count. Each bin already includes its weight. Summing groups recovers
+        the full scattered beam. Combine Stokes vectors before taking magnitudes.
+        """
+        bins = self.batches.shape[2]
+        if groups is None:
+            return self.batches.mean(axis=0)
+        if (
+            isinstance(groups, (bool, np.bool_))
+            or not isinstance(groups, (int, np.integer))
+            or groups <= 0
+            or bins % int(groups)
+        ):
+            raise ValueError(f"groups must be a positive integer divisor of {bins}")
+        groups = int(groups)
+        flux = self.batches.mean(axis=0)
+        shape = (flux.shape[0], groups, bins // groups, *flux.shape[2:])
+        return flux.reshape(shape).sum(axis=2)
+
     @property
     def scattered(self):
         """Photon Stokes flux from all wind scattering orders."""
-        return self.batches.mean(axis=0).sum(axis=1)
+        return self.launch_stokes().sum(axis=1)
 
     @property
     def total(self):
@@ -288,6 +311,7 @@ def simulate(
     batches=4,
     seed=42,
     frequencies=(),
+    depth_order=12,
 ):
     """Propagate an axisymmetric photon Stokes field through a distant wind.
 
@@ -299,6 +323,8 @@ def simulate(
     measured as specified in README.md. Width zero selects the exponential
     profile. tau75 is the radial Thomson depth at 75 degrees from the axis.
     Use a multiple of the angular bin count for paths_per_batch.
+    depth_order sets the Gauss-Legendre order per segment for optical depths
+    along both escape rays and paths between collisions.
 
     The optional frequencies are dimensionless Fourier frequencies in
     cycles per inner-radius light-crossing time. The disk and returned
@@ -326,6 +352,7 @@ def simulate(
         ("batches", batches, 2),
         ("paths_per_batch", paths_per_batch, nu),
         ("seed", seed, 0),
+        ("depth_order", depth_order, 1),
     ):
         if (
             isinstance(value, (bool, np.bool_))
@@ -375,7 +402,7 @@ def simulate(
     # Derivative with respect to ln(kT_max) at fixed energy, evaluated on
     # the source grid. A scalar change in normalization uses Y itself.
     dY = np.ascontiguousarray(-z * spectrum(z, 1)) if freq.size else np.empty((0, 0, 0))
-    nodes, weights = np.polynomial.legendre.leggauss(12)
+    nodes, weights = np.polynomial.legendre.leggauss(int(depth_order))
     S, echo, stats = _run(
         int(batches),
         int(seed),
